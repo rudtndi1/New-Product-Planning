@@ -3,8 +3,10 @@ import csv
 import io
 import json
 import os
+import time
 import urllib.error
 import urllib.request
+import uuid
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
@@ -13,12 +15,13 @@ from analysis_data import (
     cost_floor, decode_bytes, filter_rows, load_prices, matched_prices,
     parse_rows, sample_records, sample_rows, source_label,
 )
-from summary_report import build_summary
+from summary_report import build_summary, facts_block
 
 DATA_URL = ('https://api.koreaconnect.kr/01/1/2603101747521814513SME/MEDCOM/'
             'douzone-interface/dpg-meta/datasets/record/DATASET_WISENUT_1')
-AI_URL = 'https://clovastudio.stream.ntruss.com/v1/openai/chat/completions'
-MODEL = 'HCX-005'
+AI_URL = 'https://clovastudio.stream.ntruss.com/v3/chat-completions/'
+MODEL = 'HCX-007'
+AI_MAX_TOKENS = 4096
 DEFAULT_PURPOSE = '트렌드 상품 발굴과 출시 기획'
 DEFAULT_MARGIN = 0.30
 
@@ -106,21 +109,49 @@ def fetch_raw():
 
 
 def call_ai(prompt):
-    payload = {'model': MODEL, 'max_tokens': 4096, 'messages': [
-        {'role':'system', 'content':SYSTEM_PROMPT}, {'role':'user', 'content':redact(prompt)},
-    ]}
-    request = urllib.request.Request(AI_URL, data=json.dumps(payload).encode(),
-                                     headers={'Content-Type':'application/json'})
-    request.add_unredirected_header('Authorization', 'Bearer ' + require_key('AI_KEY'))
-    raw = download(request, 300, 'AI 분석 요청이 실패했어요')
+    """CLOVA Studio v3 (HCX-007) 를 호출한다. 429·5xx·연결 실패는 3회까지 재시도한다."""
+    key = require_key('AI_KEY')
+    body = {
+        'messages': [
+            {'role': 'system', 'content': SYSTEM_PROMPT},
+            {'role': 'user', 'content': redact(prompt)},
+        ],
+        'maxCompletionTokens': AI_MAX_TOKENS,
+        'temperature': 0.3,
+        'topP': 0.8,
+    }
+    data = json.dumps(body).encode()
+    raw, last = None, ''
+    for attempt in range(3):
+        request = urllib.request.Request(AI_URL + MODEL, data=data,
+                                         headers={'Content-Type': 'application/json'})
+        request.add_unredirected_header('Authorization', 'Bearer ' + key)
+        request.add_unredirected_header('X-NCP-CLOVASTUDIO-REQUEST-ID', uuid.uuid4().hex)
+        try:
+            with urllib.request.urlopen(request, timeout=300) as response:
+                raw = response.read()
+            break
+        except urllib.error.HTTPError as exc:
+            last = f'상태 코드 {exc.code}'
+            exc.close()
+            if exc.code not in (429, 500, 502, 503, 504):
+                raise ValueError(f'AI 분석 요청이 실패했어요({last}). AI 키와 이용 한도를 확인해 주세요.') from None
+        except OSError:
+            last = '연결 실패'
+        time.sleep(2 * (attempt + 1))
+    if raw is None:
+        raise ValueError(f'AI 분석 요청이 {last}로 반복 실패했어요. 잠시 뒤 다시 실행해 주세요.')
     try:
-        choice = json.loads(raw)['choices'][0]
-        content = choice['message']['content']
+        result = json.loads(raw)['result']
+        content = result['message']['content']
+        if isinstance(content, list):
+            content = '\n'.join(part.get('text', '') for part in content if isinstance(part, dict))
         if not isinstance(content, str) or not content.strip():
             raise ValueError
-        if choice.get('finish_reason') not in ('stop', 'length', None):
+        finish = result.get('finishReason')
+        if finish not in ('stop', 'length', None):
             raise ValueError
-        return content.strip(), choice.get('finish_reason') == 'length'
+        return content.strip(), finish == 'length'
     except (ValueError, TypeError, KeyError, IndexError, AttributeError):
         raise ValueError('AI 응답이 비어 있거나 읽을 수 없습니다. 입력 범위를 줄여 다시 시도해 주세요.') from None
 
@@ -175,6 +206,8 @@ def run_analysis(item, purpose, cost, margin, output_dir='output', limit=60000):
         prompt = f'품목: {item or "전체"}\n목적: {purpose}\n자료 범위: {scope}\n'
         prompt += f'원가 기반 최소 판매가(시장가 아님): {minimum}\n동일 상품 비교용 관측 가격(원): '
         prompt += json.dumps(prices, ensure_ascii=False) if prices else '없음 · 시장가 조사 필요'
+        prompt += '\n\n' + facts_block(rows, matches, sample, scope)
+        prompt += '\n위 확인값의 숫자를 그대로 인용하고, 새로운 숫자를 만들지 않는다.\n'
         prompt += '\n[표본 자료]\n' + '\n'.join(block for _, block in sample)
         if use_ai:
             answer, incomplete = call_ai(prompt)

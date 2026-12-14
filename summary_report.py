@@ -30,6 +30,23 @@ def _table(header, body):
     return lines
 
 
+def facts_block(rows, matches, sample, scope):
+    """AI 프롬프트에 넣을 확인값. 자료에서 바로 센 숫자만 담는다."""
+    lines = ['[자료 확인값]', f'- 자료 범위: {scope}']
+    first, last, dated = _dates(rows)
+    lines.append(f'- 날짜 범위: {first} ~ {last} (날짜가 있는 행 {dated:,}건)' if dated else '- 날짜 범위: 없음')
+    sources = Counter((r['src'] or '표기 없음') for r in rows)
+    lines.append('- 출처 분포: ' + ', '.join(f'{n} {c:,}건' for n, c in sources.most_common(5)))
+    words = Counter()
+    for row, _ in sample:
+        words.update(set(_words(row['title'] + ' ' + row['body'][:600])))
+    if words:
+        lines.append('- 표본 낱말 상위: ' + ', '.join(f'{w} {c}건' for w, c in words.most_common(10)))
+    empty = sum(1 for row, _ in sample if not (row['title'] or row['body']).strip())
+    lines.append(f'- 본문·제목이 빈 표본 행: {empty}건')
+    return '\n'.join(lines) + '\n'
+
+
 def build_summary(item, purpose, rows, matches, sample, prices, minimum, scope):
     """Markdown 본문을 만든다. AI 를 쓰지 않는다."""
     out = ['## 1. 자료 개요', '']
