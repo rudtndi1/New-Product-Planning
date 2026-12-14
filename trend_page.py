@@ -7,7 +7,7 @@ import trend_core
 
 CSS = """
 <style>
-.block-container {max-width: 1120px; padding-top: 2.2rem;}
+.block-container {max-width: 1120px; padding-top: 3.4rem;}
 .md-head {border-bottom: 2px solid #111; padding-bottom: .8rem; margin-bottom: 1.2rem;}
 .md-kicker {font: 700 .74rem/1 sans-serif; letter-spacing: .16em; color: #6D4AFF;}
 .md-title {font: 800 2.1rem/1.25 sans-serif; letter-spacing: -.02em; margin: .5rem 0 .4rem;}
