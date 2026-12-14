@@ -17,8 +17,10 @@ from analysis_data import (
 )
 from summary_report import build_summary, facts_block
 
-DATA_URL = ('https://api.koreaconnect.kr/01/1/2603101747521814513SME/MEDCOM/'
-            'douzone-interface/dpg-meta/datasets/record/DATASET_WISENUT_1')
+DEFAULT_DATA_URL = ('https://api.koreaconnect.kr/01/1/2603101747521814513SME/MEDCOM/'
+                    'douzone-interface/dpg-meta/datasets/record/DATASET_WISENUT_1')
+# 데이터셋 주소는 DATA_URL 환경변수로 바꿀 수 있다 (재빌드 불필요).
+DATA_URL = os.environ.get('DATA_URL', '').strip() or DEFAULT_DATA_URL
 AI_URL = 'https://clovastudio.stream.ntruss.com/v3/chat-completions/'
 MODEL = 'HCX-007'
 AI_MAX_TOKENS = 4096
