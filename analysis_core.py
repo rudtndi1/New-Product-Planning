@@ -204,6 +204,7 @@ def run_analysis(item, purpose, cost, margin, output_dir='output', limit=60000):
         raise SavedDataError(str(exc), raw_path) from None
     except (csv.Error, OSError, UnicodeError):
         raise SavedDataError('자료를 읽거나 보고서를 저장하지 못했습니다. 파일 형식과 저장 권한을 확인해 주세요.', raw_path) from None
-    return {'raw_file':raw_path.name, 'report_file':report_path.name, 'matched':len(matches),
+    return {'raw_file':raw_path.name, 'report_file':report_path.name,
+            'raw_path':str(raw_path), 'report_path':str(report_path), 'matched':len(matches),
             'sent':len(sample), 'skipped':len(matches)-len(sample), 'skip_reasons':reasons,
             'title':title, 'content':content, 'incomplete':incomplete}
