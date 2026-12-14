@@ -1,7 +1,7 @@
-"""신제품 기획 — 시장 데이터 분석과 상품기획 보고서 앱 (Streamlit)."""
+"""지금 뜨는 건자재 품목 — 네이버 API HUB 검색 트렌드 화면."""
 import streamlit as st
 
-import market_page
+import trend_page
 
-st.set_page_config(page_title="신제품 기획 · 시장 분석", page_icon="📈", layout="wide")
-market_page.render()
+st.set_page_config(page_title='지금 뜨는 건자재 품목', page_icon='📈', layout='wide')
+trend_page.render()

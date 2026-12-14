@@ -1,22 +1,31 @@
-# New-Product-Planning
+# 지금 뜨는 건자재 품목
 
-건자재 MD 상품기획 앱입니다. 시장 데이터를 내려받아 표본을 고르고, CLOVA Studio 로 분석해 Markdown 기획 보고서를 만듭니다.
+네이버 API HUB 검색 트렌드로 건자재 품목의 최근 수요 변화를 봅니다.
+기준일은 어제이고, 품목은 실링팬 · 다운라이트 · 센서등 · 수전 · 비데 · 환풍기 · 단열벽지 · 문풍지 8개입니다.
 
-## 실행
+## 보여 주는 값
+- 최근 7일 증감률 = 최근 7일 평균 ÷ 그 앞 7일 평균 − 1
+- 최근 28일 증감률 = 최근 28일 평균 ÷ 그 앞 28일 평균 − 1
+- 작년 대비 = 최근 7일·28일 평균 ÷ 작년 같은 기간 평균 − 1 (요일 맞춤 364일 전)
+- 표는 7일 증감률이 큰 순서입니다.
 
-```bash
-pip install -r requirements.txt
-export DATA_KEY=...   # 시장 데이터 API 키
-export AI_KEY=...     # CLOVA Studio API 키
-streamlit run app.py
+검색 비율은 한 요청 안에서 최댓값을 100 으로 정규화됩니다. 그래서 증감률만 비교하고 검색량 절대값으로 해석하지 않습니다.
+
+## 설정
+키는 `.env` 에 두거나 앱 환경변수로 넣습니다. 화면·로그·저장소에 남기지 않습니다.
+
+```
+HUB_KEY_ID=...
+HUB_KEY_SECRET=...
 ```
 
-## 구조
+## 실행
+```
+streamlit run app.py --server.port 8502
+```
 
-- `app.py` — Streamlit 진입점
-- `market_page.py` — 화면(워크플로우·설정 폼·결과·보관함)
-- `analysis_core.py` — 데이터 내려받기, AI 호출, 보고서 작성
-- `analysis_data.py` — CSV 해석, 글자 수 표본 추출, 가격 처리
-
-보고서와 원본 CSV 는 `data/outputs/` 에 저장합니다. 컨테이너에서는 `/workspace/data` 에 연결됩니다.
-키는 코드에 넣지 않고 환경변수로만 넣습니다.
+## 배포
+```
+onpod app update new-product-planning --build . --build-tag <tag>
+onpod app env set new-product-planning HUB_KEY_ID=... HUB_KEY_SECRET=...
+```
