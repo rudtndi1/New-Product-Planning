@@ -80,7 +80,7 @@ HERO = """
     <span class="md-badge">● ANALYSIS ENGINE</span>
     <h2>데이터를 상품 전략으로.</h2>
     <p>시장 데이터 수집부터 AI 분석, 기획 보고서까지<br>하나의 워크플로우로 완성하세요.</p>
-    <div class="md-tag">▣ CLOVA Studio · {model}</div>
+    <div class="md-tag">▣ {model}</div>
   </div>
   <div class="md-hero-art">{chart}</div>
 </div>
@@ -278,8 +278,7 @@ def render() -> None:
 
     left, right = st.columns([1.62, 1], gap="large")
     with left:
-        badge = f"CLOVA Studio · {MODEL}" if ai_key else "데이터 요약 모드 · AI 미사용"
-        st.markdown(HERO.replace("{model}", badge).replace("{chart}", CHART),
+        badge = f"CLOVA Studio · {MODEL}" if ai_key else "데이터 요약 모드 · AI 미사용"        st.markdown(HERO.replace("{model}", badge).replace("{chart}", CHART),
                     unsafe_allow_html=True)
         st.write("")
         with st.container(border=True, key="market_form_card"):
