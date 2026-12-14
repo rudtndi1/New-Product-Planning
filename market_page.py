@@ -278,7 +278,8 @@ def render() -> None:
 
     left, right = st.columns([1.62, 1], gap="large")
     with left:
-        badge = f"CLOVA Studio · {MODEL}" if ai_key else "데이터 요약 모드 · AI 미사용"        st.markdown(HERO.replace("{model}", badge).replace("{chart}", CHART),
+        badge = f"CLOVA Studio · {MODEL}" if ai_key else "데이터 요약 모드 · AI 미사용"
+        st.markdown(HERO.replace("{model}", badge).replace("{chart}", CHART),
                     unsafe_allow_html=True)
         st.write("")
         with st.container(border=True, key="market_form_card"):
