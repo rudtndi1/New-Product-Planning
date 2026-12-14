@@ -13,6 +13,7 @@ from analysis_data import (
     cost_floor, decode_bytes, filter_rows, load_prices, matched_prices,
     parse_rows, sample_records, sample_rows, source_label,
 )
+from summary_report import build_summary
 
 DATA_URL = ('https://api.koreaconnect.kr/01/1/2603101747521814513SME/MEDCOM/'
             'douzone-interface/dpg-meta/datasets/record/DATASET_WISENUT_1')
@@ -147,7 +148,8 @@ def run_analysis(item, purpose, cost, margin, output_dir='output', limit=60000):
     if cost and not item:
         raise ValueError('매입원가가 적용되는 상품의 이름을 입력해 주세요.')
     require_key('DATA_KEY')
-    require_key('AI_KEY')
+    # AI_KEY 가 없으면 규칙 기반 요약 보고서를 만든다 (AI 없이도 동작).
+    use_ai = bool(os.environ.get('AI_KEY', '').strip())
     raw = fetch_raw()
     stamp = datetime.now().strftime('%Y%m%d_%H%M%S_%f')
     root = Path(output_dir)
@@ -169,17 +171,23 @@ def run_analysis(item, purpose, cost, margin, output_dir='output', limit=60000):
         prices = matched_prices(load_prices(os.environ.get('PRICE_FILE', 'price.csv')), item, sample)
         floor = cost_floor(cost, margin)
         minimum = f'{item}: 원가 {cost}원 ÷ (1 − 목표 마진율 {margin}) = 올림 {floor}원' if floor else '원가 미입력'
-        scope = f'원본 {len(rows)}건 / 조건에 맞는 건수 {len(matches)}건 / AI에 보낸 표본 {len(sample)}건'
+        scope = f'원본 {len(rows)}건 / 조건에 맞는 건수 {len(matches)}건 / 분석 표본 {len(sample)}건'
         prompt = f'품목: {item or "전체"}\n목적: {purpose}\n자료 범위: {scope}\n'
         prompt += f'원가 기반 최소 판매가(시장가 아님): {minimum}\n동일 상품 비교용 관측 가격(원): '
         prompt += json.dumps(prices, ensure_ascii=False) if prices else '없음 · 시장가 조사 필요'
         prompt += '\n[표본 자료]\n' + '\n'.join(block for _, block in sample)
-        answer, incomplete = call_ai(prompt)
-        title = redact(f'{item or "전체 품목"} 상품기획 보고서')
+        if use_ai:
+            answer, incomplete = call_ai(prompt)
+        else:
+            answer = build_summary(item, purpose, rows, matches, sample, prices, minimum, scope)
+            incomplete = False
+        title = redact(f'{item or "전체 품목"} {"상품기획 보고서" if use_ai else "시장 데이터 요약"}')
         reason_text = ', '.join(f'{k} {v}건' for k, v in reasons.items() if v) or '없음'
         report = [f'# {title}', f'- 생성 시각: {datetime.now():%Y-%m-%d %H:%M:%S}',
                   f'- 분석 목적: {purpose}', f'- 자료 범위: {scope}', f'- 표본 제외 사유: {reason_text}',
-                  f'- 원본: {raw_path.name}', f'- 상태: {"미완료 · 응답 길이 제한" if incomplete else "완료"}',
+                  f'- 원본: {raw_path.name}',
+                  f'- 방식: {"AI 분석 · " + MODEL if use_ai else "규칙 기반 요약 · AI 미사용"}',
+                  f'- 상태: {"미완료 · 응답 길이 제한" if incomplete else "완료"}',
                   '', '---', '', answer, '', '## 가격 근거 부록', f'- 최소 판매가: {minimum}']
         for name, offers in prices.items():
             report.extend(f'- 관측 가격: {name} / {seller} / {price}원' for seller, price in offers)

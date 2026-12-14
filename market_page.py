@@ -181,8 +181,8 @@ def _workflow_card() -> None:
 
 
 def _status_card(data_key: str, ai_key: str) -> None:
-    def row(icon: str, name: str, ok: bool) -> str:
-        state = "연결됨" if ok else "설정 필요"
+    def row(icon: str, name: str, ok: bool, off_text: str = "설정 필요") -> str:
+        state = "연결됨" if ok else off_text
         cls = "on" if ok else "off"
         return (f"<div class='md-api'><div class='md-ico'>{icon}</div><b>{name}</b>"
                 f"<span class='md-state {cls}'>{state}</span></div>")
@@ -190,9 +190,9 @@ def _status_card(data_key: str, ai_key: str) -> None:
     st.markdown(
         "<div class='md-card'>"
         "<div class='md-card-head'><div class='md-card-title'>API 연결 상태</div>"
-        f"<span class='md-chip'>{'정상' if data_key and ai_key else '확인 필요'}</span></div>"
+        f"<span class='md-chip'>{'정상' if data_key else '확인 필요'}</span></div>"
         + row("▤", "데이터 API", bool(data_key))
-        + row("✳", f"CLOVA Studio · {MODEL}", bool(ai_key))
+        + row("✳", f"CLOVA Studio · {MODEL}", bool(ai_key), off_text="AI 미사용 · 요약 모드")
         + "<div class='md-note'>키는 서버 환경변수로만 넣습니다. "
           "onpod app env set new-product-planning DATA_KEY=… AI_KEY=…</div></div>",
         unsafe_allow_html=True,
@@ -207,7 +207,7 @@ def _render_result() -> None:
     st.success(f"보고서를 만들었습니다 · {result['title']}")
     m1, m2, m3 = st.columns(3)
     m1.metric("조건에 맞는 원본", f"{result['matched']:,}건")
-    m2.metric("AI에 보낸 표본", f"{result['sent']:,}건")
+    m2.metric("분석 표본", f"{result['sent']:,}건")
     m3.metric("표본에서 제외", f"{result['skipped']:,}건")
     if result.get("incomplete"):
         st.warning("AI 응답이 길이 제한으로 잘렸습니다. 표본 한도를 줄여 다시 실행하세요.")
@@ -278,7 +278,8 @@ def render() -> None:
 
     left, right = st.columns([1.62, 1], gap="large")
     with left:
-        st.markdown(HERO.replace("{model}", MODEL).replace("{chart}", CHART),
+        badge = f"CLOVA Studio · {MODEL}" if ai_key else "데이터 요약 모드 · AI 미사용"
+        st.markdown(HERO.replace("{model}", badge).replace("{chart}", CHART),
                     unsafe_allow_html=True)
         st.write("")
         with st.container(border=True, key="market_form_card"):
@@ -319,12 +320,12 @@ def render() -> None:
         if run:
             if cost and not item.strip():
                 st.error("매입원가를 적용하려면 분석 품목을 입력하세요.")
-            elif not (data_key and ai_key):
-                st.error("API 키가 없어 실행하지 않았습니다. 오른쪽 연결 상태를 확인하세요.")
+            elif not data_key:
+                st.error("데이터 API 키가 없어 실행하지 않았습니다. 오른쪽 연결 상태를 확인하세요.")
             else:
                 st.session_state.pop("market_result", None)
                 try:
-                    with st.spinner("시장 데이터를 내려받고 AI 보고서를 만드는 중..."):
+                    with st.spinner("시장 데이터를 내려받고 보고서를 만드는 중..."):
                         result = run_analysis(
                             item.strip(), purpose.strip(), int(cost), margin_pct / 100,
                             output_dir=str(OUT_DIR), limit=int(limit),
@@ -339,8 +340,10 @@ def render() -> None:
     with right:
         _workflow_card()
         _status_card(data_key, ai_key)
-        if not (data_key and ai_key):
-            st.caption("키를 넣은 뒤 이 화면을 새로 고치면 상태가 「연결됨」으로 바뀝니다.")
+        if not data_key:
+            st.caption("데이터 키를 넣은 뒤 이 화면을 새로 고치면 상태가 「연결됨」으로 바뀝니다.")
+        elif not ai_key:
+            st.caption("AI 키가 없어 규칙 기반 요약 보고서를 만듭니다. AI 기획안은 CLOVA Studio 키를 넣으면 켜집니다.")
 
     st.write("")
     _render_result()

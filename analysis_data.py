@@ -46,6 +46,7 @@ def parse_rows(text):
         'id': pick(names, ('게시물id', '문서id', 'doc_id', '게시물번호', '번호', 'index', 'id')),
         'date': pick(names, ('날짜', '작성일', '등록일', 'date', 'created_at')),
         'link': pick(names, ('원문링크', '링크', 'url', 'link', '원문주소')),
+        'src': pick(names, ('출처', 'source', 'src', '채널', '사이트')),
     }
     rows = []
     for index, record in enumerate(reader, 1):
