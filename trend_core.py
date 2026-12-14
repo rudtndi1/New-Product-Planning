@@ -23,7 +23,8 @@ class HubError(Exception):
     def __init__(self, status, message):
         self.status = status
         self.message = message
-        super().__init__(f'상태 코드 {status} · {message}')
+        label = f'상태 코드 {status}' if isinstance(status, int) else str(status)
+        super().__init__(f'{label} · {message}')
 
 
 def load_dotenv(path='.env'):
