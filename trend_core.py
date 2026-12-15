@@ -77,6 +77,32 @@ def _post(items, start, end, key_id, key_secret):
     return series
 
 
+def probe():
+    """키 확인용: 검색 트렌드를 1회 호출하고 상태 코드와 응답 본문을 출력한다."""
+    key_id, key_secret = keys()
+    end = datetime.date.today() - datetime.timedelta(days=1)
+    body = {
+        'startDate': str(end - datetime.timedelta(days=6)),
+        'endDate': str(end),
+        'timeUnit': 'date',
+        'keywordGroups': [{'groupName': ITEMS[0], 'keywords': [ITEMS[0]]}],
+    }
+    request = urllib.request.Request(HUB_URL, data=json.dumps(body).encode(),
+                                     headers={'Content-Type': 'application/json'})
+    request.add_unredirected_header('X-NCP-APIGW-API-KEY-ID', key_id)
+    request.add_unredirected_header('X-NCP-APIGW-API-KEY', key_secret)
+    try:
+        with urllib.request.urlopen(request, timeout=TIMEOUT) as response:
+            print('STATUS', response.status)
+            print(response.read().decode('utf-8', 'replace')[:600])
+    except urllib.error.HTTPError as exc:
+        print('STATUS', exc.code)
+        print(exc.read().decode('utf-8', 'replace')[:600])
+        exc.close()
+    except OSError:
+        print('STATUS 연결 실패')
+
+
 def _reason(detail):
     try:
         payload = json.loads(detail)
